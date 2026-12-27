@@ -384,7 +384,7 @@ const FOOD=[['Куриная грудка',165,31,3.6,0],['Говядина',250
 const CVOICES={rounded:'Мягкий',buttery:'Бархатный',airy:'Воздушный',glassy:'Звонкий'};
 
 /* ---------- состояние ---------- */
-const APP_VERSION='1.5.2';
+const APP_VERSION='1.5.3';
 const KEY='forma_v1';
 const blank=()=>({profile:null,tests:[],orm:{},exo:{},pain:[],dev:{},ready:{},skip:{},dayMin:{},subs:{},gyms:[],custom:{},settings:{coach:true,eng:'claude',voice:'',dv:'',rate:1,theme:'dark'},workouts:{},food:{},body:{},updated:0});
 let S;try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY))||{})}catch(e){S=blank()}
@@ -539,6 +539,9 @@ function planFor(ds){
   if(pk.o.sec)reps=secReps(p.level);
   const x={id:pk.id,sets,reps,rest,sec:!!pk.o.sec,bw:!!pk.o.bw,base:sets};const t=estEx(x);
   if(ex.length>=2&&tot+t>budget)continue;used.add(pk.id);ex.push(x);tot+=t}
+ if(!ex.some(x=>EX[x.id].pat==='core')){const cc=rank(cands('core',eq,contra,p.level),p,false).filter(e=>!used.has(e.id));if(cc.length){const pk=cc[rotA%cc.length];const x={id:pk.id,sets:2,reps:pk.o.sec?secReps(p.level):[12,15],rest:45,sec:!!pk.o.sec,bw:!!pk.o.bw,base:2};const t=estEx(x);
+  while(tot+t>budget){let k=-1;for(let i=ex.length-1;i>=2;i--){const pt=EX[ex[i].id].pat;if(!['pull_v','pull_h','hinge','squat','push_h'].includes(pt)){k=i;break}}if(k<0)break;tot-=estEx(ex[k]);used.delete(ex[k].id);ex.splice(k,1)}
+  used.add(pk.id);ex.push(x);tot+=t}}
  let grew=true;while(grew){grew=false;for(const x of ex.slice(0,3)){const one=workSec(x)+20+x.rest;if(x.sets<x.base+1&&tot+one<=budget){x.sets++;tot+=one;grew=true}}}
  return{date:ds,title:T.n,key:tk,ph,sk,sc,wk,wi,mi,deload:wk===3,ex,card,warm,stretch,minutes,est:Math.round(tot/60)}}
 function hist(id){return Object.values(S.workouts).filter(w=>w.items.some(i=>i.ex===id)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id<b.id?-1:1)}
@@ -647,7 +650,7 @@ function calcLevel(d,t){
 
 /* ---------- «Сегодня» ---------- */
 const minSel=(ds,val)=>sel(`data-ch="daymin" data-v="${ds}" style="width:auto;min-width:130px"`,15,180,5,val,'время',mmss2);
-function exLine(x){const e=EX[x.id];return `<div><span class="exh"><span class="thumb" style="width:72px">${pic(x.id)}</span><span>${h(e.n)}</span></span><span class="mut nw">${x.sets} × ${x.reps[0]}–${x.reps[1]}${x.sec?' сек':''}</span></div>`}
+function exLine(x){const e=EX[x.id];return `<div><span class="exh"><span class="thumb" style="width:72px">${pic(x.id)}</span><span>${h(e.n)}${(()=>{const m=mainMus(x.id).map(k=>MUS[k]).filter(Boolean);return m.length?`<br><span class="sm mut">${m.join(', ')}</span>`:''})()}</span></span><span class="mut nw">${x.sets} × ${x.reps[0]}–${x.reps[1]}${x.sec?' сек':''}</span></div>`}
 function weekStrip(ds){const m=monday(ds);return `<div class="wd">${WDN.map((n,i)=>{const d=addD(m,i),pl=planFor(d),done=Object.values(S.workouts).some(w=>w.plan===d||w.date===d),sk=S.skip[d];return `<div class="${d===today()?'t':''}" data-act="pday" data-v="${d}" style="cursor:pointer">${n}<b>${parseD(d).getDate()}</b><span class="${done?'dn':sk?'sk':'mut'}">${done?'✓':sk?'✕':pl?SHORT[pl.key]:'—'}</span></div>`}).join('')}</div>`}
 function vToday(){
  const p=P(),td=today(),pl=planFor(td),rd=readiness(td),done=Object.values(S.workouts).find(w=>w.date===td);
@@ -800,6 +803,7 @@ function foodVoice(t){const{free}=parseVoice(t);const g=free[0]||100;const lw=t.
 function vMore(){
  const p=P(),v=S.settings;const dv=devVoices();const ru=dv.filter(x=>/^ru/i.test(x.lang)),other=dv.filter(x=>!/^ru/i.test(x.lang));
  let o=`<h1>Профиль</h1><div class="card"><div class="row sp"><h3>Мои данные</h3><button class="btn g s" data-act="editprof">Изменить</button></div><p>${p.sex==='f'?'Жен.':'Муж.'}, ${p.age} лет, ${p.height} см, ${p.weight} кг${p.fat?', жир '+p.fat+'%':''} · цели: ${(p.goals||[p.goal]).map(g=>h(GOALS[g])).join(', ')}${p.targetW?' · целевой вес '+p.targetW+' кг'+(p.term?' за '+p.term+' мес.':''):''}${p.goalTxt?' — '+h(p.goalTxt):''}</p><p class="sm mut">${p.wd.map(i=>WDN[i]).join(', ')} · ${mmss2(p.minutes)} · инвентарь: ${['Без инвентаря',...(p.equip||[]).map(k=>EQ[k])].join(', ')}${p.restr?.length?' · ограничения: '+p.restr.map(k=>CONTRA[k]).join(', '):''}</p></div>`;
+ o+=`<div class="card"><h3>Дни и время тренировок</h3><div class="seg">${WDN.map((n,i)=>`<button class="${p.wd.includes(i)?'on':''}" data-act="setwd" data-v="${i}">${n}</button>`).join('')}</div><div class="seg" style="margin-top:8px">${[30,45,60,75,90].map(m=>`<button class="${+p.minutes===m?'on':''}" data-act="setmin" data-v="${m}">${m} мин</button>`).join('')}</div><p class="sm mut" style="margin:8px 0 0">${p.wd.length} ${p.wd.length===1?'день':p.wd.length<5?'дня':'дней'} в неделю: ${p.wd.length<=3?'всё тело за тренировку':p.wd.length===4?'верх / низ':p.wd.length===5?'верх / низ + жим / тяга / ноги':'жим / тяга / ноги'}. План пересчитывается сразу с сегодняшнего дня, история и этап годовой программы сохраняются.</p></div>`;
  const la=p.levelCalc||p.level;o+=`<div class="card"><h3>Уровень сложности</h3><div class="seg">${[1,2,3,4,5].map(l=>`<button class="${p.level===l?'on':''}" data-act="setlvl" data-v="${l}">${l}</button>`).join('')}</div><p class="sm mut" style="margin:8px 0 0">По анкете и тестам: <b>${la} из 5</b>${p.level!==la?` · выбран вручную: <b>${p.level}</b> <a href="#" data-act="setlvl" data-v="auto">вернуть ${la}</a>`:''}. Чем выше уровень, тем сложнее упражнения и больше подходов. Повышайте, если тренировки даются легко: все повторы выполняются с запасом 3 и более.</p></div>`;
  o+=gymCard();
  o+=`<div class="card"><div class="row sp"><h3 style="margin:0">Программа тренировок</h3><button class="btn g s" data-act="progm">Выбрать</button></div><p style="margin:8px 0 0"><b>${p.prog&&PROGS[p.prog]?h(PROGS[p.prog].n):'Автоплан VIGO'}</b></p><p class="sm mut" style="margin:4px 0 0">${p.prog&&PROGS[p.prog]?h(PROGS[p.prog].d):'План на год по вашей цели: этапы, ротация упражнений, разгрузочные недели.'}</p><label class="chk" style="border:0;margin-top:6px"><input type="checkbox" data-ch="wu" ${v.wu!==false?'checked':''}><span>Разминочные подходы перед первыми двумя упражнениями</span></label></div>`;
@@ -1074,6 +1078,8 @@ const A={
  painok:v=>{S.pain[+v].ok=true;saveMain();render()},
  bt:()=>connectBT(),
  adddev:()=>{const td=today(),o={...(S.dev[td]||{})};const st=num($('#dst').value),hr=num($('#dhr').value),sl=num($('#dsl').value);if(st!=null)o.steps=st;if(hr!=null)o.hr=hr;if(sl!=null)o.sleep=sl;S.dev={...S.dev,[td]:o};saveMain();render();toast('Сохранено')},
+ setwd:v=>{const p=S.profile,i=+v;let a=p.wd.includes(i)?p.wd.filter(x=>x!==i):[...p.wd,i].sort((x,y)=>x-y);if(!a.length){toast('Нужен хотя бы один день');return}if(a.length>6&&!p.wd.includes(i)){}p.wd=a;p.days=a.length;saveMain();render();toast('Дни тренировок: '+a.map(x=>WDN[x]).join(', '))},
+ setmin:v=>{S.profile.minutes=+v;S.profile.minOwn=false;saveMain();render();toast('Длительность тренировки: '+v+' мин')},
  setlvl:(v,b,e)=>{e?.preventDefault?.();const p=S.profile;if(!p.levelCalc)p.levelCalc=p.level;const l=v==='auto'?p.levelCalc:+v;if(l===p.level)return;p.level=l;saveMain();render();toast('Уровень сложности: '+l+' из 5. План пересчитан')},
  bootretry:()=>{location.reload()},bootnew:()=>{UI.boot=null;render()},
  theme:v=>{S.settings={...S.settings,theme:v};applyTheme();saveMain();render()},
